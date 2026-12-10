@@ -7,7 +7,7 @@ export const BULK_STATUS_LABEL: Record<BulkStatus, string> = {
   ok: '등록 예정',
   dup: '중복 · 이미 등록됨',
   'other-month': '이번 결산월 아님',
-  'not-receipt': '영수증 아님',
+  'not-receipt': '영수증·결제내역 아님',
   failed: '인식 실패',
 };
 

@@ -252,7 +252,7 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
             <div className="sc-notice" role="status">
               <Loader2 size={18} style={{ animation: 'spin 1s linear infinite' }} />
               <div style={{ flex: 1 }}>
-                AI가 사진을 확인하는 중입니다 ({done}/{files.length})
+                AI가 영수증·결제 캡처를 찾는 중입니다 ({done}/{files.length})
                 <div style={{ height: 6, background: '#e2e5ea', borderRadius: 3, marginTop: 8 }}>
                   <div style={{ height: 6, width: `${(done / files.length) * 100}%`, background: 'var(--blue)', borderRadius: 3, transition: 'width .3s' }} />
                 </div>
