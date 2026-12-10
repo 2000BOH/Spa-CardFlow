@@ -35,6 +35,23 @@ async function preprocessImage(imageUrl: string): Promise<string> {
   });
 }
 
+/** AI 인식용: 흑백 처리 없이 컬러 그대로, 긴 영수증 글씨가 뭉개지지 않도록 최대 2000px JPEG */
+export function resizeForAi(src: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, 2000 / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error('이미지를 읽을 수 없습니다'));
+    img.src = src;
+  });
+}
+
 export interface ParsedResult {
   storeName: string;
   date: string;
@@ -45,6 +62,8 @@ export interface ParsedResult {
   category: ExpenseCategory;
   purpose: string;
   note: string;
+  /** AI 인식 결과에만 있음: 영수증/인보이스가 아닌 사진이면 false */
+  isReceipt?: boolean;
 }
 
 const getTodayStr = () => new Date().toISOString().split('T')[0];
@@ -206,7 +225,7 @@ function inferCategoryAndPurpose(text: string): {
  * Gemini AI 영수증 인식 (/api/receipt-ocr 서버 함수 호출)
  * 키 미설정, 한도 초과, 네트워크 오류 등 실패 시 null → Tesseract로 대체
  */
-async function parseReceiptWithAi(imageUrl: string): Promise<ParsedResult | null> {
+export async function parseReceiptWithAi(imageUrl: string): Promise<ParsedResult | null> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
@@ -221,7 +240,7 @@ async function parseReceiptWithAi(imageUrl: string): Promise<ParsedResult | null
       return null;
     }
     const p = await r.json();
-    if (!p || (!p.amount && !p.storeName)) return null;
+    if (!p || (p.isReceipt !== false && !p.amount && !p.storeName)) return null;
 
     return {
       storeName: p.storeName || '',
@@ -235,6 +254,7 @@ async function parseReceiptWithAi(imageUrl: string): Promise<ParsedResult | null
       note: p.isDollar
         ? 'Gemini AI 인식 (달러→원화 환산, 기준환율 1,350원)'
         : 'Gemini AI 인식',
+      isReceipt: p.isReceipt !== false,
     };
   } catch (err) {
     console.warn('[AI 인식 오류]', err);
@@ -249,7 +269,7 @@ async function parseReceiptWithAi(imageUrl: string): Promise<ParsedResult | null
  */
 export async function parseRealReceiptImage(imageUrl: string, aiImageUrl?: string): Promise<ParsedResult> {
   const aiResult = await parseReceiptWithAi(aiImageUrl ?? imageUrl);
-  if (aiResult) return aiResult;
+  if (aiResult && aiResult.isReceipt !== false) return aiResult;
   return parseReceiptWithTesseract(imageUrl);
 }
 

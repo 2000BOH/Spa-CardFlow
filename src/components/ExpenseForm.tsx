@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import type { ExpenseCategory, ExpenseItem, DirectedBy } from '../types/expense';
-import { parseRealReceiptImage } from '../utils/ocrParser';
+import { parseRealReceiptImage, resizeForAi } from '../utils/ocrParser';
 import { uploadReceiptImage, fetchReceiptImage } from '../api/expenseApi';
 import { Camera, Info, Loader2, Trash2 } from 'lucide-react';
 
@@ -8,7 +8,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?url';
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
 
-const CATEGORIES: ExpenseCategory[] = [
+export const CATEGORIES: ExpenseCategory[] = [
   '시설/건재/자재',
   '스파/비품/소모품',
   '식비/간식/음료',
@@ -213,13 +213,7 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
 
         ctx.drawImage(img, 0, 0, w, h);
 
-        // AI 인식용: 흑백 처리 전 컬러 원본 (긴 영수증 글씨가 뭉개지지 않도록 최대 2000px)
-        const aiCanvas = document.createElement('canvas');
-        const aiScale = Math.min(1, 2000 / Math.max(img.width, img.height));
-        aiCanvas.width = Math.round(img.width * aiScale);
-        aiCanvas.height = Math.round(img.height * aiScale);
-        aiCanvas.getContext('2d')?.drawImage(img, 0, 0, aiCanvas.width, aiCanvas.height);
-        const aiDataUrl = aiCanvas.toDataURL('image/jpeg', 0.85);
+        const aiDataUrl = await resizeForAi(rawUrl);
 
         const imgData = ctx.getImageData(0, 0, w, h);
         const data = imgData.data;

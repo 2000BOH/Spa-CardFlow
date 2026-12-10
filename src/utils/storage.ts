@@ -33,6 +33,24 @@ export function setMonthlyBudget(value: number): void {
   localStorage.setItem(BUDGET_KEY, String(value));
 }
 
+/**
+ * 결산월 계산: 매월 15일에 결산. 16일 이후 거래는 다음 달 결산으로 분류.
+ * 예) 9/1~9/15 → 9월 결산, 9/16~10/15 → 10월 결산
+ */
+export function getReportMonth(dateStr: string): string {
+  // 날짜 문자열이 없거나 유효하지 않으면 현재 날짜 기준으로 처리
+  const d = dateStr ? new Date(dateStr) : new Date();
+  if (isNaN(d.getTime())) return getReportMonth('');
+  let year = d.getFullYear();
+  let month = d.getMonth() + 1;
+  // 16일 이후부터 다음 달 결산 (15일 당일은 이번 달 결산에 포함)
+  if (d.getDate() > 15) {
+    month += 1;
+    if (month > 12) { month = 1; year += 1; }
+  }
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
 export function calculateBudgetSummary(expenses: ExpenseItem[]): BudgetSummary {
   const monthlyBudget = getMonthlyBudget();
 

@@ -22,6 +22,7 @@ const PROMPT = `당신은 한국 영수증/카드매출전표를 읽는 회계 �
 사진에서 아래 항목을 정확히 읽어 JSON으로만 답하세요.
 
 규칙:
+- isReceipt: 영수증, 카드매출전표, 인보이스, 거래명세서, 결제완료 화면 캡처면 true. 풍경, 인물, 문서, 메뉴판 등 결제 증빙이 아니면 false (나머지 값은 비워도 됨).
 - totalAmount: 고객이 실제로 결제한 "최종 금액"입니다. 합계, 결제금액, 승인금액, 받을금액, 청구금액, Total 등에 해당합니다.
   과세물품가액, 공급가액, 면세물품가액, 부가세, 봉사료, 할인 전 금액, 개별 품목 단가는 절대 넣지 마세요.
 - supplyAmount, vatAmount: 공급가액(과세물품가액)과 부가세가 보이면 적고, 없으면 0.
@@ -37,6 +38,7 @@ const PROMPT = `당신은 한국 영수증/카드매출전표를 읽는 회계 �
 const RESPONSE_SCHEMA = {
   type: 'OBJECT',
   properties: {
+    isReceipt: { type: 'BOOLEAN' },
     storeName: { type: 'STRING' },
     date: { type: 'STRING' },
     time: { type: 'STRING' },
@@ -49,7 +51,7 @@ const RESPONSE_SCHEMA = {
     category: { type: 'STRING', enum: CATEGORIES },
     purpose: { type: 'STRING' },
   },
-  required: ['storeName', 'date', 'time', 'items', 'quantity', 'totalAmount', 'supplyAmount', 'vatAmount', 'currency', 'category', 'purpose'],
+  required: ['isReceipt', 'storeName', 'date', 'time', 'items', 'quantity', 'totalAmount', 'supplyAmount', 'vatAmount', 'currency', 'category', 'purpose'],
 };
 
 const CALL_TIMEOUT_MS = 20000;
@@ -149,6 +151,7 @@ export default async function handler(req, res) {
     category: CATEGORIES.includes(p.category) ? p.category : '기타/일반지출',
     purpose: String(p.purpose || '').trim(),
     isDollar,
+    isReceipt: p.isReceipt !== false,
     tries,
   });
 }

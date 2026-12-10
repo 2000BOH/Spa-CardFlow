@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ExpenseItem } from './types/expense';
-import { calculateBudgetSummary } from './utils/storage';
+import { calculateBudgetSummary, getReportMonth } from './utils/storage';
 import { fetchExpenses, createExpense, updateExpense, deleteExpense, fetchReceiptImage, checkReceiptExists } from './api/expenseApi';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
@@ -10,7 +10,8 @@ import { ReportModal } from './components/ReportModal';
 import { ReceiptModal } from './components/ReceiptModal';
 import { BottomTabs } from './components/BottomTabs';
 import type { TabKey } from './components/BottomTabs';
-import { Camera, PenLine } from 'lucide-react';
+import { BulkImport } from './components/BulkImport';
+import { Camera, Images, PenLine } from 'lucide-react';
 
 import { isSupabaseConfigured } from './utils/supabase';
 
@@ -43,30 +44,13 @@ export function App() {
   const [tab, setTab] = useState<TabKey>('home');
   const [autoCamera, setAutoCamera] = useState(false);
 
+  const [bulkFiles, setBulkFiles] = useState<File[]>([]);
+  const bulkInputRef = useRef<HTMLInputElement>(null);
+
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [receipt, setReceipt] = useState({ open: false, url: '', title: '' });
 
   // 월별 결산 필터 상태 (기본값: 현재 결산월)
-  /**
-   * 결산월 계산: 매월 15일에 결산. 16일 이후 거래는 다음 달 결산으로 분류.
-   * 예) 9/1~9/15 → 9월 결산, 9/16~10/15 → 10월 결산
-   */
-  const getReportMonth = (dateStr: string) => {
-    // 날짜 문자열이 없거나 유효하지 않으면 현재 날짜 기준으로 처리
-    if (!dateStr) return getReportMonth(new Date().toISOString());
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return getReportMonth(new Date().toISOString());
-    let year = d.getFullYear();
-    let month = d.getMonth() + 1;
-    const day = d.getDate();
-    // 16일 이후부터 다음 달 결산 (15일 당일은 이번 달 결산에 포함)
-    if (day > 15) {
-       month += 1;
-       if (month > 12) { month = 1; year += 1; }
-    }
-    return `${year}-${String(month).padStart(2, '0')}`;
-  };
-
   const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     return getReportMonth(new Date().toISOString());
   });
@@ -261,6 +245,30 @@ export function App() {
         imageUrl={receipt.url}
         title={receipt.title}
       />
+      {/* 사진첩에서 여러 장 선택 (웹은 사진첩 전체를 읽을 수 없어 사용자가 고른 사진만 분석) */}
+      <input
+        type="file"
+        accept="image/*"
+        multiple
+        ref={bulkInputRef}
+        onChange={(e) => {
+          setBulkFiles(Array.from(e.target.files ?? []));
+          e.target.value = '';
+        }}
+        style={{ display: 'none' }}
+      />
+      {bulkFiles.length > 0 && (
+        <BulkImport
+          files={bulkFiles}
+          existing={expenses}
+          onSaved={(item) => setExpenses((prev) => [item, ...prev])}
+          onClose={() => {
+            setBulkFiles([]);
+            setSelectedMonth(getReportMonth(''));
+            if (!isDesktop) setTab('list');
+          }}
+        />
+      )}
     </>
   );
 
@@ -365,6 +373,14 @@ export function App() {
             >
               <Camera size={22} strokeWidth={1.8} />
               영수증 찍어서 등록
+            </button>
+            <button
+              type="button"
+              className="sc-btn sc-btn-soft sc-btn-lg sc-btn-block"
+              onClick={() => bulkInputRef.current?.click()}
+            >
+              <Images size={21} strokeWidth={1.8} />
+              사진첩에서 여러 장 한번에 정리
             </button>
             <button
               type="button"
