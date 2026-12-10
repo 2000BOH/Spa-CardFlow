@@ -307,6 +307,7 @@ export function App() {
               onDeleteExpense={handleDelete}
               editingItem={editingItem}
               onCancelEdit={() => setEditingItem(null)}
+              existing={expenses}
             />
           </div>
         </main>
@@ -434,6 +435,7 @@ export function App() {
             onSaveExpense={handleSave}
             onDeleteExpense={handleDelete}
             editingItem={editingItem}
+            existing={expenses}
             onCancelEdit={() => {
               setEditingItem(null);
               setTab('list');

@@ -3,7 +3,7 @@ import { Loader2, X, ChevronDown, ChevronUp } from 'lucide-react';
 import type { ExpenseCategory, ExpenseItem } from '../types/expense';
 import { parseReceiptWithAi, resizeForAi } from '../utils/ocrParser';
 import { getReportMonth } from '../utils/storage';
-import { classifyBulk, dupKey, BULK_STATUS_LABEL } from '../utils/bulkClassify';
+import { classifyBulk, dupKey, BULK_STATUS_LABEL, DUP_WARNING } from '../utils/bulkClassify';
 import type { BulkStatus } from '../utils/bulkClassify';
 import { createExpense, uploadReceiptImage } from '../api/expenseApi';
 import { CATEGORIES } from './ExpenseForm';
@@ -62,7 +62,7 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
 
   useEffect(() => {
     let cancelled = false;
-    const seen = new Set(existing.map(e => dupKey(e.date, e.amount)));
+    const seen = new Set(existing.map(dupKey));
 
     (async () => {
       for (const [i, file] of files.entries()) {
@@ -85,7 +85,7 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
         if (cancelled) return;
 
         const status = classifyBulk(parsed, period, getReportMonth, seen);
-        if (status === 'ok' && parsed) seen.add(dupKey(parsed.date, parsed.amount));
+        if (status === 'ok' && parsed) seen.add(dupKey(parsed));
 
         const row: Row = {
           key: `${i}_${file.name}`,
@@ -117,6 +117,10 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // 수정한 값 기준으로도 기존 내역과 겹치는지 바로 경고
+  const existingKeys = new Set(existing.map(dupKey));
+  const isDup = (r: Row) => existingKeys.has(dupKey({ ...r, amount: toAmount(r.amount) }));
+
   const update = (key: string, patch: Partial<Row>) =>
     setRows(prev => prev.map(r => (r.key === key ? { ...r, ...patch } : r)));
 
@@ -142,7 +146,7 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
           amount: toAmount(r.amount),
           category: r.category,
           purpose: r.purpose.trim() || '사용 목적 미기입',
-          note: 'AI 일괄 정리',
+          note: '',
           receiptImage: uploaded || r.aiImage || undefined,
           directedBy: 'none',
         });
@@ -176,6 +180,12 @@ export const BulkImport: React.FC<BulkImportProps> = ({ files, existing, onSaved
             {r.status === 'saved' ? '등록 완료' : r.status === 'save-error' ? '등록 실패 · 다시 시도' : BULK_STATUS_LABEL[r.status]}
           </span>
         </div>
+
+        {r.status !== 'saved' && isDup(r) && (
+          <div role="alert" style={{ fontSize: 13, fontWeight: 600, color: '#b45309', background: '#fffbeb', border: '1px solid #fcd34d', borderRadius: 10, padding: '8px 10px', marginBottom: 12 }}>
+            ⚠️ {DUP_WARNING}
+          </div>
+        )}
 
         <div style={{ display: 'grid', gridTemplateColumns: r.open ? '1fr' : '84px minmax(0, 1fr)', gap: 12 }}>
           <button

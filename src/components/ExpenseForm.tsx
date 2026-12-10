@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { ExpenseCategory, ExpenseItem, DirectedBy } from '../types/expense';
 import { parseRealReceiptImage, resizeForAi } from '../utils/ocrParser';
 import { uploadReceiptImage, fetchReceiptImage } from '../api/expenseApi';
+import { dupKey, DUP_WARNING } from '../utils/bulkClassify';
 import { Camera, Info, Loader2, Trash2 } from 'lucide-react';
 
 import * as pdfjsLib from 'pdfjs-dist';
@@ -29,6 +30,8 @@ interface ExpenseFormProps {
   /** 홈의 "영수증 찍어서 등록"으로 들어왔을 때 카메라를 바로 연다 */
   autoCamera?: boolean;
   onAutoCameraHandled?: () => void;
+  /** 중복 경고용: 이미 등록된 내역 */
+  existing?: ExpenseItem[];
 }
 
 export const ExpenseForm: React.FC<ExpenseFormProps> = ({
@@ -37,7 +40,8 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
   editingItem,
   onCancelEdit,
   autoCamera,
-  onAutoCameraHandled
+  onAutoCameraHandled,
+  existing = []
 }) => {
   const [storeName, setStoreName] = useState('');
   const [date, setDate] = useState(todayStr());
@@ -239,6 +243,13 @@ export const ExpenseForm: React.FC<ExpenseFormProps> = ({
     const amt = Number(String(amount).replace(/[^0-9]/g, ''));
     if (!storeName.trim() || !amt) {
       setNotice('결제처와 금액은 반드시 입력해야 합니다.');
+      return;
+    }
+
+    const key = dupKey({ date, time, amount: amt, storeName });
+    const dup = existing.some(e => e.id !== editingItem?.id && dupKey(e) === key);
+    if (dup && !window.confirm(`⚠️ ${DUP_WARNING}\n\n그래도 등록할까요?`)) {
+      setNotice(`⚠️ ${DUP_WARNING} 내역 목록을 확인해 주세요.`);
       return;
     }
 
