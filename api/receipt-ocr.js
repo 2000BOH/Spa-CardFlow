@@ -57,7 +57,7 @@ const RESPONSE_SCHEMA = {
 
 const CALL_TIMEOUT_MS = 20000;
 
-async function callGemini(model, apiKey, mimeType, base64, useThinkingConfig) {
+async function callGemini(model, apiKey, mimeType, base64, useThinkingConfig, prompt) {
   const generationConfig = {
     temperature: 0,
     responseMimeType: 'application/json',
@@ -74,7 +74,7 @@ async function callGemini(model, apiKey, mimeType, base64, useThinkingConfig) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          contents: [{ parts: [{ inline_data: { mime_type: mimeType, data: base64 } }, { text: PROMPT }] }],
+          contents: [{ parts: [{ inline_data: { mime_type: mimeType, data: base64 } }, { text: prompt }] }],
           generationConfig,
         }),
         signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
@@ -112,14 +112,18 @@ export default async function handler(req, res) {
   if (!m) return res.status(400).json({ error: 'image(data URL)가 필요합니다' });
   const [, mimeType, base64] = m;
 
+  // 카드 승인 문자처럼 연도가 없는 캡처는 오늘(한국 시간) 기준으로 연도를 정하게 함
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const prompt = `${PROMPT}\n- 오늘은 ${today}입니다. 연도가 보이지 않으면 오늘 이전의 가장 가까운 날짜가 되도록 연도를 정하세요.`;
+
   const models = [process.env.GEMINI_MODEL, ...FALLBACK_MODELS].filter(Boolean);
   let last = { status: 500, body: {} };
   const tries = []; // 모델별 결과/소요시간 (응답에 포함해 원인 파악용)
   for (const model of [...new Set(models)]) {
-    last = await callGemini(model, apiKey, mimeType, base64, true);
+    last = await callGemini(model, apiKey, mimeType, base64, true, prompt);
     // 모델이 thinkingConfig를 지원하지 않으면(400) 빼고 다시 시도
     if (last.status === 400) {
-      last = await callGemini(model, apiKey, mimeType, base64, false);
+      last = await callGemini(model, apiKey, mimeType, base64, false, prompt);
     }
     tries.push({ model, status: last.status, ms: last.ms });
     if (last.status !== 404 && last.status !== 504) break;
