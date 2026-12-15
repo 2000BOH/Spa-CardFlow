@@ -238,6 +238,7 @@ export function App() {
         }}
         expenses={filteredExpenses}
         summary={summary}
+        reportMonth={selectedMonth}
       />
       <ReceiptModal
         isOpen={receipt.open}

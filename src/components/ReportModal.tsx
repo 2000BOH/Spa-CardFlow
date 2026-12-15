@@ -165,6 +165,8 @@ interface ReportModalProps {
   isOpen: boolean;
   onClose: () => void;
   expenses: ExpenseItem[];
+  /** 결산월 (YYYY-MM) */
+  reportMonth: string;
   summary: BudgetSummary;
 }
 
@@ -178,7 +180,7 @@ const directedLabel = (item: ExpenseItem): string => {
   return '';
 };
 
-export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, expenses, summary }) => {
+export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, expenses, summary, reportMonth }) => {
   const [editing, setEditing] = useState(false);
 
   // ── 영수증 이미지 지연 로딩 ──
@@ -284,34 +286,12 @@ export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, expen
     day: '2-digit'
   });
 
+  // 결산월(YYYY-MM) 기준: 전월 16일 ~ 당월 15일 (앱의 결산월 분류와 같은 규칙)
   const getPeriodString = () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = today.getMonth() + 1;
-    const day = today.getDate();
-
-    let startYear = year;
-    let startMonth = month;
-    let endYear = year;
-    let endMonth = month + 1;
-
-    if (day < 15) {
-      startMonth = month - 1;
-      endMonth = month;
-      if (startMonth === 0) {
-        startMonth = 12;
-        startYear -= 1;
-      }
-    } else {
-      if (endMonth > 12) {
-        endMonth = 1;
-        endYear += 1;
-      }
-    }
-    
-    const curMonthStr = String(startMonth).padStart(2, '0');
-    const nextMonthStr = String(endMonth).padStart(2, '0');
-    return `${startYear}.${curMonthStr}.15 ~ ${endYear}.${nextMonthStr}.14`;
+    const [y, m] = reportMonth.split('-').map(Number);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const start = m === 1 ? `${y - 1}.12.16` : `${y}.${pad(m - 1)}.16`;
+    return `${start} ~ ${y}.${pad(m)}.15`;
   };
 
   const orderedPersonal  = [...personalTableData].sort((a, b) => (a.date < b.date ? -1 : 1));
@@ -477,7 +457,6 @@ export const ReportModal: React.FC<ReportModalProps> = ({ isOpen, onClose, expen
           <div className="sc-report-head">
             <div style={{ minWidth: 0 }}>
               <div className="sc-report-org">
-                <img src="/logo.svg" alt="" />
                 <div>
                   <div className="sc-report-org-name">BLUE OCEAN WELLNESS SPA</div>
                 </div>

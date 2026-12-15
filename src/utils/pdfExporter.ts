@@ -1,6 +1,28 @@
 import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 
+/** A4(210mm)를 96dpi로 본 폭. 휴대폰에서 저장해도 이 폭의 문서 모양으로 캡처 */
+const DOCUMENT_WIDTH_PX = 794;
+
+/**
+ * 화면 크기와 무관하게 문서형으로 캡처하는 공통 옵션
+ * - 복제본을 PC 폭(1200px) 창에서 그려 모바일용 큰 글씨 스타일이 적용되지 않게 함
+ * - 보고서 폭을 A4 폭으로 고정 (전체 높이는 복제본 기준으로 자동 계산)
+ */
+const DOCUMENT_CAPTURE = {
+  useCORS: true,               // 외부 이미지 CORS 허용
+  allowTaint: true,            // DataURL 이미지 허용
+  logging: false,
+  backgroundColor: '#ffffff',
+  windowWidth: 1200,
+  scrollX: 0,
+  scrollY: 0,
+  onclone: (_doc: Document, el: HTMLElement) => {
+    el.style.width = `${DOCUMENT_WIDTH_PX}px`;
+    el.style.maxWidth = 'none';
+  },
+};
+
 /**
  * 캡처 전에 sc-no-print 요소를 임시로 숨기고,
  * 캡처 후 복원하는 헬퍼.
@@ -37,20 +59,7 @@ async function captureElement(
   });
 
   // ── 3. 요소의 실제 전체 크기로 캡처 (스크롤 잘림 방지) ──
-  const canvas = await html2canvas(element, {
-    scale: 1.5,                  // 선명도 유지 및 용량 최적화를 위한 1.5 스케일
-    useCORS: true,               // 외부 이미지 CORS 허용
-    allowTaint: true,            // DataURL 이미지 허용
-    logging: false,
-    backgroundColor: '#ffffff',
-    // 요소 전체 높이/너비로 스냅샷 (스크롤 뷰포트에 잘리지 않게)
-    width: element.scrollWidth,
-    height: element.scrollHeight,
-    windowWidth: element.scrollWidth,
-    windowHeight: element.scrollHeight,
-    scrollX: 0,
-    scrollY: 0,
-  });
+  const canvas = await html2canvas(element, { ...DOCUMENT_CAPTURE, scale: 1.5 });
 
   // ── 4. 숨김 복원 ──
   noPrintEls.forEach(el => {
@@ -74,15 +83,7 @@ async function captureNode(node: HTMLElement): Promise<HTMLCanvasElement> {
           })
     )
   );
-  return html2canvas(node, {
-    scale: 1.5,
-    useCORS: true,
-    allowTaint: true,
-    logging: false,
-    backgroundColor: '#ffffff',
-    scrollX: 0,
-    scrollY: 0,
-  });
+  return html2canvas(node, { ...DOCUMENT_CAPTURE, scale: 1.5 });
 }
 
 /** 오늘 날짜 기준 기본 파일명 생성 (예: 법인카드_5947_결산보고서_2026.09.15.pdf) */
